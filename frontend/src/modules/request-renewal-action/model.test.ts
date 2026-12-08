@@ -14,6 +14,7 @@ import {
   getRemainingQuantity,
   getRenewalQuantity,
   getRenewalState,
+  getStandingQuantity,
   ineligibleInheritedCodes,
   inheritedCodesBySku,
   isDiscountAvailable,
@@ -85,6 +86,67 @@ describe('getRenewalQuantity', () => {
   it('has no quantity for a subscription without lines', () => {
     expect(getDefaultRenewalQuantity({ id: 'SUB-2' })).toBeNull();
     expect(getRenewalQuantity({ id: 'SUB-2' }, {})).toBeNull();
+  });
+});
+
+describe('getStandingQuantity', () => {
+  const lines = [{ id: 'ALI-1', quantity: 10, item: { id: 'ITM-1', name: 'Item' } }];
+  const renewalQuantity = (value: string) => ({
+    fulfillment: [{ id: 'PAR-1', externalId: 'renewalQuantity', value }],
+  });
+
+  it('reads the renewal quantity a Scheduled subscription was changed to', () => {
+    const scheduled: Subscription = {
+      id: 'SUB-1',
+      status: 'Scheduled',
+      lines,
+      parameters: renewalQuantity('7'),
+    };
+    expect(getDefaultRenewalQuantity(scheduled)).toBe(7);
+    expect(getStandingQuantity(scheduled)).toBe(7);
+  });
+
+  it('falls back to the line of a Scheduled subscription without a renewal quantity', () => {
+    expect(getStandingQuantity({ id: 'SUB-1', status: 'Scheduled', lines })).toBe(10);
+    expect(
+      getStandingQuantity({
+        id: 'SUB-1',
+        status: 'Scheduled',
+        lines,
+        parameters: renewalQuantity(''),
+      }),
+    ).toBe(10);
+  });
+
+  it('falls back to the line of a Scheduled subscription whose auto-renewal is off', () => {
+    const lapsing: Subscription = {
+      id: 'SUB-1',
+      status: 'Scheduled',
+      lines,
+      parameters: renewalQuantity('0'),
+    };
+    expect(getStandingQuantity(lapsing)).toBe(10);
+    expect(getDefaultRenewalQuantity(lapsing)).toBe(10);
+  });
+
+  it.each(['7abc', '7.5', '-3'])(
+    'falls back to the line of a Scheduled subscription whose renewal quantity is %s',
+    (value) => {
+      expect(
+        getStandingQuantity({
+          id: 'SUB-1',
+          status: 'Scheduled',
+          lines,
+          parameters: renewalQuantity(value),
+        }),
+      ).toBe(10);
+    },
+  );
+
+  it('keeps the line of a live subscription', () => {
+    expect(
+      getStandingQuantity({ id: 'SUB-1', status: 'Active', lines, parameters: renewalQuantity('7') }),
+    ).toBe(10);
   });
 });
 
@@ -322,6 +384,10 @@ describe('renewal state helpers', () => {
     expect(
       isEarlyRenewable(subscription, { [ADOBE_ID]: { ...partial, earlyRenewable: false } }),
     ).toBe(false);
+  });
+
+  it('leaves a Scheduled subscription out of the early path', () => {
+    expect(isEarlyRenewable({ ...subscription, status: 'Scheduled' }, states)).toBe(false);
   });
 
   it('offers an increase only on a fully renewed line of the early path', () => {

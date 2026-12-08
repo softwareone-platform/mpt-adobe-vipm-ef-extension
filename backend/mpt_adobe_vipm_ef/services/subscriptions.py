@@ -6,6 +6,7 @@ from mpt_api_client.exceptions import MPTError
 from mpt_extension_sdk.api import UpstreamServiceError
 from mpt_extension_sdk.api.context import APIContext
 
+from mpt_adobe_vipm_ef.constants import MPT_SCHEDULED_SUBSCRIPTION_STATUS
 from mpt_adobe_vipm_ef.services.items import get_partial_sku
 from mpt_adobe_vipm_ef.services.switch_order import ExistingTargetLine
 
@@ -14,13 +15,16 @@ logger = logging.getLogger(__name__)
 # Subscriptions whose lines can absorb a switch: live ones, including those with
 # an in-flight change order (the platform still tops up their agreement line).
 _TARGETABLE_STATUSES = ("Active", "Updating")
+# Subscriptions the renewal wizard may renew: the live ones plus those added at
+# the anniversary, which wait as Scheduled until they start.
+_RENEWABLE_STATUSES = (*_TARGETABLE_STATUSES, MPT_SCHEDULED_SUBSCRIPTION_STATUS)
 
 
-def _subscriptions_query(ctx: APIContext, agreement_id: str) -> Any:
-    """Build the query for the agreement's live subscriptions, lines included."""
-    targetable_statuses: list[Any] = list(_TARGETABLE_STATUSES)
+def _subscriptions_query(ctx: APIContext, agreement_id: str, statuses: tuple[str, ...]) -> Any:
+    """Build the query for the agreement's subscriptions in ``statuses``, lines included."""
+    status_values: list[Any] = list(statuses)
     agreement_filter = RQLQuery().n("agreement.id").eq(agreement_id)
-    status_filter = RQLQuery().n("status").in_(targetable_statuses)
+    status_filter = RQLQuery().n("status").in_(status_values)
     subscriptions = ctx.mpt_api_service.client.commerce.subscriptions
     return subscriptions.filter(agreement_filter & status_filter).select(
         "lines",
@@ -28,19 +32,21 @@ def _subscriptions_query(ctx: APIContext, agreement_id: str) -> Any:
         "lines.item.product",
         "lines.item.terms",
         "lines.item.audit",
+        "parameters",
     )
 
 
 async def fetch_agreement_subscriptions(ctx: APIContext, agreement_id: str) -> list[dict[str, Any]]:
-    """Return the payloads of the agreement's live subscriptions, lines included.
+    """Return the payloads of the agreement's renewable subscriptions, lines included.
 
     The renewal wizard opens on every subscription it may renew, so this keeps
-    them all instead of mapping them by SKU. The subscriptions have to be
+    them all instead of mapping them by SKU, including the Scheduled ones a
+    product added at the anniversary creates. The subscriptions have to be
     queried separately because the agreement payload's own lines do not carry
     the item vendor SKU.
     Raises :class:`MPTError` on API failure — the caller maps it.
     """
-    query = _subscriptions_query(ctx, agreement_id)
+    query = _subscriptions_query(ctx, agreement_id, _RENEWABLE_STATUSES)
     return [subscription.to_dict() async for subscription in query.iterate()]
 
 
@@ -60,7 +66,7 @@ async def fetch_agreement_subscriptions_by_sku(
     wizard display and the change order build resolve existing lines from here.
     Raises :class:`MPTError` on API failure — callers decide whether to degrade.
     """
-    query = _subscriptions_query(ctx, agreement_id)
+    query = _subscriptions_query(ctx, agreement_id, _TARGETABLE_STATUSES)
     subscriptions_by_sku: dict[str, dict[str, Any]] = {}
     async for subscription in query.iterate():
         if _vendor_id(subscription) == source_vendor_subscription_id:
