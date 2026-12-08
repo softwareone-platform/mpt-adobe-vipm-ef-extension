@@ -7,7 +7,11 @@ from mpt_extension_sdk.api import ErrorDetail, UpstreamServiceError, ValidationE
 from mpt_extension_sdk.api.context import APIContext
 from mpt_extension_sdk.models import Agreement, Subscription
 
-from mpt_adobe_vipm_ef.constants import EARLY_RENEWAL_NO_CHANGE_ITEM
+from mpt_adobe_vipm_ef.constants import (
+    EARLY_RENEWAL_NO_CHANGE_ITEM,
+    MPT_SCHEDULED_SUBSCRIPTION_STATUS,
+    RENEWAL_QUANTITY_PARAM,
+)
 from mpt_adobe_vipm_ef.models.renewal import (
     NetNewItemSelection,
     RenewalOrderRequest,
@@ -52,6 +56,32 @@ class PlanSubscription:
     subscription: Subscription
     renewed_quantity: int = 0
     current_flex_discount_codes: tuple[str, ...] = ()
+
+
+def standing_quantity(subscription: Subscription, line_quantity: int) -> int:
+    """Return the quantity the subscription stands at before this renewal.
+
+    A Scheduled subscription (added at the anniversary, not started yet) keeps
+    its line at the quantity first ordered: fulfilment records a later renewal
+    quantity change only on its ``renewalQuantity`` parameter, so that value
+    wins when it holds a positive quantity. Zero (auto-renewal turned off) or
+    no value falls back to the line. Every other subscription stands at its
+    line quantity.
+
+    Args:
+        subscription: The MPT subscription, parameters included.
+        line_quantity: The quantity on the subscription's line.
+
+    Returns:
+        The renewal quantity parameter of a Scheduled subscription when it is
+        positive, otherwise the line quantity.
+    """
+    if subscription.status != MPT_SCHEDULED_SUBSCRIPTION_STATUS:
+        return line_quantity
+    renewal_quantity = str(subscription.parameters.get_fulfillment_value(RENEWAL_QUANTITY_PARAM))
+    if renewal_quantity.isdigit() and int(renewal_quantity) > 0:
+        return int(renewal_quantity)
+    return line_quantity
 
 
 def renewal_delta(plan: PlanSubscription) -> int:

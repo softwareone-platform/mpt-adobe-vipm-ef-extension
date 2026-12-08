@@ -11,6 +11,7 @@ from mpt_adobe_vipm_ef.services.renewal_order import (
     create_renewal_change_order,
     create_renewal_configuration_order,
     create_renewal_no_change_order,
+    requires_change_order,
 )
 from mpt_adobe_vipm_ef.services.renewal_plan import (
     NetNewLine,
@@ -78,7 +79,7 @@ def _subscription(  # noqa: WPS211
     })
 
 
-def _plan(request, *, auto_renew=True, current_quantity=_CURRENT_QUANTITY):
+def _plan(request, *, auto_renew=True, current_quantity=_CURRENT_QUANTITY, status="Active"):
     return [
         PlanSubscription(
             selection=selection,
@@ -90,6 +91,7 @@ def _plan(request, *, auto_renew=True, current_quantity=_CURRENT_QUANTITY):
                 subscription_id=selection.id,
                 auto_renew=auto_renew,
                 quantity=current_quantity,
+                status=status,
             ),
         )
         for selection in request.subscriptions
@@ -121,12 +123,39 @@ def test_build_renewal_order_lines_carries_only_the_changed_quantities():
     ]
 
 
+def test_build_renewal_order_lines_leaves_out_a_scheduled_subscription():
+    request = _request(subscriptions=[_selection(quantity=37)])  # noqa: WPS432
+
+    result = build_renewal_order_lines(_plan(request, status="Scheduled"), [])
+
+    assert result == []
+
+
 def test_build_renewal_order_lines_is_empty_for_an_autorenew_only_plan():
     request = _request(subscriptions=[_selection(quantity=_CURRENT_QUANTITY)])
 
     result = build_renewal_order_lines(_plan(request), [])
 
     assert result == []
+
+
+@pytest.mark.parametrize(
+    ("statuses", "expected"),
+    [
+        ((), True),
+        (("Active",), False),
+        (("Scheduled",), True),
+        (("Active", "Scheduled"), True),
+    ],
+)
+def test_requires_change_order(statuses, expected):
+    configuration_subscriptions = [
+        {"id": _SUBSCRIPTION_ID, "status": status} for status in statuses
+    ]
+
+    result = requires_change_order(configuration_subscriptions)
+
+    assert result is expected
 
 
 def test_build_configuration_order_subscriptions_keeps_only_the_autorenew_changes():

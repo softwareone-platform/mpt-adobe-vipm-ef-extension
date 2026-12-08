@@ -13,7 +13,11 @@ from mpt_extension_sdk.api.errors import (
 from mpt_extension_sdk.models import Agreement, Subscription
 
 from adobe.errors import AdobeAPIError, AdobeError, AdobeHttpError
-from mpt_adobe_vipm_ef.constants import CUSTOMER_ID_PARAM, EARLY_RENEWAL_NO_CHANGE_ITEM
+from mpt_adobe_vipm_ef.constants import (
+    CUSTOMER_ID_PARAM,
+    EARLY_RENEWAL_NO_CHANGE_ITEM,
+    RENEWAL_QUANTITY_PARAM,
+)
 from mpt_adobe_vipm_ef.models.product import ProductSegment
 from mpt_adobe_vipm_ef.models.renewal import (
     RenewalOrderRequest,
@@ -592,6 +596,93 @@ async def test_create_renewal_order_submits_a_code_only_anniversary_plan_as_a_ch
     payload = call_args[4].to_dict()
     assert payload["renewalPath"] == "anniversary"
     assert payload["subscriptions"][0]["flexDiscountCodes"] == ["CODE-1"]
+
+
+async def test_create_renewal_order_submits_an_autorenew_change_on_a_scheduled_subscription(
+    fake_ctx,
+    submit_deps,
+    fake_subscriptions,
+    resolve_net_new_item,
+    create_order_mock,
+    create_no_change_order_mock,
+    create_configuration_order_mock,
+):
+    resolve_net_new_item.return_value = {
+        EARLY_RENEWAL_NO_CHANGE_ITEM: {
+            "id": _NO_CHANGE_ITEM_ID,
+            "name": "Early renewal (no changes)",
+            "externalId": EARLY_RENEWAL_NO_CHANGE_ITEM,
+        },
+    }
+    fake_subscriptions.subscription = Subscription.from_payload({
+        **_subscription_payload(),
+        "status": "Scheduled",
+    })
+    body = _body(renew=False, quantity=0)
+
+    result = await create_renewal_order(_AGREEMENT_ID, fake_ctx, body)
+
+    assert result.payload == {"id": "ORD-0003", "status": "Processing"}
+    create_order_mock.assert_not_awaited()
+    create_configuration_order_mock.assert_not_awaited()
+    call_args, _ = create_no_change_order_mock.await_args
+    assert call_args[3] == {"item": {"id": _NO_CHANGE_ITEM_ID}, "quantity": 1}
+    assert call_args[4].to_dict()["subscriptions"][0]["renew"] is False
+
+
+async def test_create_renewal_order_snapshots_a_quantity_change_on_a_scheduled_subscription(
+    fake_ctx,
+    submit_deps,
+    fake_subscriptions,
+    resolve_net_new_item,
+    create_order_mock,
+    create_no_change_order_mock,
+):
+    resolve_net_new_item.return_value = {
+        EARLY_RENEWAL_NO_CHANGE_ITEM: {
+            "id": _NO_CHANGE_ITEM_ID,
+            "name": "Early renewal (no changes)",
+            "externalId": EARLY_RENEWAL_NO_CHANGE_ITEM,
+        },
+    }
+    fake_subscriptions.subscription = Subscription.from_payload({
+        **_subscription_payload(),
+        "status": "Scheduled",
+    })
+    body = _body(renew=True, quantity=_ABOVE_FLOOR_QUANTITY)
+
+    await create_renewal_order(_AGREEMENT_ID, fake_ctx, body)  # act
+
+    create_order_mock.assert_not_awaited()
+    call_args, _ = create_no_change_order_mock.await_args
+    assert call_args[4].to_dict()["subscriptions"][0]["renewalQuantity"] == _ABOVE_FLOOR_QUANTITY
+
+
+async def test_create_renewal_order_compares_a_scheduled_subscription_to_its_renewal_quantity(
+    fake_ctx,
+    submit_deps,
+    fake_subscriptions,
+    resolve_net_new_item,
+    create_no_change_order_mock,
+):
+    resolve_net_new_item.return_value = {
+        EARLY_RENEWAL_NO_CHANGE_ITEM: {
+            "id": _NO_CHANGE_ITEM_ID,
+            "name": "Early renewal (no changes)",
+            "externalId": EARLY_RENEWAL_NO_CHANGE_ITEM,
+        },
+    }
+    fake_subscriptions.subscription = Subscription.from_payload({
+        **_subscription_payload(lines=[_line_payload(_LINE_ID, _SKU, _ABOVE_FLOOR_QUANTITY)]),
+        "status": "Scheduled",
+        "parameters": {"fulfillment": [{"externalId": RENEWAL_QUANTITY_PARAM, "value": "7"}]},
+    })
+    body = _body(renew=True, quantity=_ABOVE_FLOOR_QUANTITY)
+
+    await create_renewal_order(_AGREEMENT_ID, fake_ctx, body)  # act
+
+    call_args, _ = create_no_change_order_mock.await_args
+    assert call_args[4].to_dict()["subscriptions"][0]["renewalQuantity"] == _ABOVE_FLOOR_QUANTITY
 
 
 async def test_create_renewal_order_rejects_a_code_the_subscription_already_holds(

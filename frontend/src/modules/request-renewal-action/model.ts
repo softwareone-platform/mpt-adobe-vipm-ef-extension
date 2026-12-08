@@ -8,6 +8,8 @@ import type {
   Subscription,
   Terms,
 } from '../shared/model';
+import { RENEWAL_QUANTITY_PARAM } from '../shared/constants';
+import { readParameter } from '../shared/model';
 import { getPartialSku } from '../utils/sku';
 import {
   appliesToOrderType,
@@ -58,6 +60,29 @@ export function isRenewing(subscription: Subscription, selections: RenewalSelect
 export type RenewalQuantities = Record<string, number | null>;
 
 /**
+ * The quantity a subscription stands at before this renewal.
+ *
+ * A Scheduled subscription (added at the anniversary, not started yet) keeps
+ * its line at the quantity first ordered: fulfilment records a later renewal
+ * quantity change only on its ``renewalQuantity`` parameter, so that value
+ * wins when it holds a positive quantity. Zero (auto-renewal turned off) or no
+ * value falls back to the line. Every other subscription stands at its line.
+ */
+export function getStandingQuantity(subscription: Subscription): number | null {
+  const lineQuantity = subscription.lines?.[0]?.quantity ?? null;
+  if (subscription.status !== 'Scheduled') {
+    return lineQuantity;
+  }
+  const renewalQuantity = readParameter(
+    subscription.parameters?.fulfillment,
+    RENEWAL_QUANTITY_PARAM,
+  );
+  const value = String(renewalQuantity ?? '');
+  const quantity = /^\d+$/.test(value) ? Number(value) : 0;
+  return quantity > 0 ? quantity : lineQuantity;
+}
+
+/**
  * The quantity a subscription renews at unless the customer changes it.
  *
  * Adobe subscriptions hold exactly one item, and the platform keeps the line
@@ -72,7 +97,7 @@ export function getDefaultRenewalQuantity(
   states: RenewalStates = {},
 ): number | null {
   const renewedQuantity = getRenewalState(subscription, states)?.renewedQuantity ?? 0;
-  return renewedQuantity > 0 ? renewedQuantity : (subscription.lines?.[0]?.quantity ?? null);
+  return renewedQuantity > 0 ? renewedQuantity : getStandingQuantity(subscription);
 }
 
 export function getRenewalQuantity(
@@ -108,10 +133,15 @@ export function getRenewalState(
  *
  * A SKU Adobe will not early-renew (end of sale always, end of life for a
  * customer without a three-year commitment) is left out of the wizard rather
- * than shown in a restricted state. An unknown state does not hide the line:
- * the preview rejects it if Adobe disagrees.
+ * than shown in a restricted state. A Scheduled subscription (a product added
+ * at the anniversary) has not started, so there is nothing to renew early. An
+ * unknown state does not hide the line: the preview rejects it if Adobe
+ * disagrees.
  */
 export function isEarlyRenewable(subscription: Subscription, states: RenewalStates): boolean {
+  if (subscription.status === 'Scheduled') {
+    return false;
+  }
   return getRenewalState(subscription, states)?.earlyRenewable !== false;
 }
 
