@@ -67,6 +67,38 @@ async def test_fetch_agreement_subscriptions_returns_the_live_subscription_paylo
     assert result == [payload]
 
 
+async def test_fetch_agreement_subscriptions_includes_the_scheduled_subscriptions(mocker):
+    ctx = _build_ctx(mocker, [])
+    subscriptions_service = ctx.mpt_api_service.client.commerce.subscriptions
+
+    await fetch_agreement_subscriptions(ctx, _AGREEMENT_ID)  # act
+
+    assert str(subscriptions_service.filter.call_args.args[0]) == (
+        f"and(eq(agreement.id,'{_AGREEMENT_ID}'),in(status,('Active','Updating','Scheduled')))"
+    )
+
+
+async def test_fetch_agreement_subscriptions_selects_the_parameters(mocker):
+    ctx = _build_ctx(mocker, [])
+    subscriptions_service = ctx.mpt_api_service.client.commerce.subscriptions
+    select = subscriptions_service.filter.return_value.select
+
+    await fetch_agreement_subscriptions(ctx, _AGREEMENT_ID)  # act
+
+    assert "parameters" in select.call_args.args
+
+
+async def test_fetch_agreement_subscriptions_by_sku_reads_only_the_live_subscriptions(mocker):
+    ctx = _build_ctx(mocker, [])
+    subscriptions_service = ctx.mpt_api_service.client.commerce.subscriptions
+
+    await fetch_agreement_subscriptions_by_sku(ctx, _AGREEMENT_ID, _SOURCE_VENDOR_ID)  # act
+
+    assert str(subscriptions_service.filter.call_args.args[0]) == (
+        f"and(eq(agreement.id,'{_AGREEMENT_ID}'),in(status,('Active','Updating')))"
+    )
+
+
 async def test_fetch_agreement_subscriptions_propagates_mpt_errors(mocker):
     ctx = _build_ctx(mocker, [], error=MPTError("boom"))
 

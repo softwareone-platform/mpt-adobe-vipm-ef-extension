@@ -42,6 +42,7 @@ import {
   buildRenewalPlanRequest,
   canRenewAtAnniversary,
   getHeldSkus,
+  getStandingQuantity,
   isEarlyRenewable,
   type DiscountSelections,
   type NetNewItem,
@@ -138,7 +139,7 @@ export default function App() {
       Object.fromEntries(
         subscriptions.data.map((subscription) => [
           subscription.id,
-          subscription.lines?.[0]?.quantity ?? 0,
+          getStandingQuantity(subscription) ?? 0,
         ]),
       ),
     [subscriptions.data],

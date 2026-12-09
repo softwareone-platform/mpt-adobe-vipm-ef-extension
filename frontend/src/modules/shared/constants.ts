@@ -27,6 +27,7 @@ export const PACIFIC_DATE = new Intl.DateTimeFormat('en-US', {
 export const RENEWAL_LEARN_MORE_URL = 'https://docs.softwareone.com';
 
 export const COTERM_DATE_PARAM = 'cotermDate';
+export const RENEWAL_QUANTITY_PARAM = 'renewalQuantity';
 
 export const WIZARD_GRID_PAGE_SIZE = 10;
 export const DISCOUNTS_FETCH_SIZE = 100;

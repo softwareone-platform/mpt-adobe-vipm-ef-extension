@@ -28,9 +28,10 @@ frontend/                    TypeScript plug UI (esbuild)
   routers below on the SDK app (`ext_app.routes`).
 - `mpt_adobe_vipm_ef/routers/` — route definitions:
   - `api/agreements.py`, `api/customer.py`, `api/settings.py` — API routes
-  - `api/agreement_subscriptions.py` — lists an agreement's live subscriptions
-    with their lines; the agreement payload's own lines do not carry the item
-    vendor SKU. The lines expand the item's product, terms and audit trail so
+  - `api/agreement_subscriptions.py` — lists the agreement subscriptions the
+    renewal wizard may renew (Active, Updating, and Scheduled ones added at the
+    anniversary that have not started yet) with their lines and parameters; the agreement
+    payload's own lines do not carry the item vendor SKU. The lines expand the item's product, terms and audit trail so
     the wizard grids can show the item info card without a second call
   - `api/discounts.py` — discount code management endpoints (Discount Management
     TDR); CRUD over the Airtable discount data store, scoped to an agreement
@@ -68,7 +69,9 @@ frontend/                    TypeScript plug UI (esbuild)
     Airtable SKU mapping), which the wizard uses to route: on the `anniversary`
     path a subscription whose SKU has no support is left out of the renewal
     plan. The `now` path carries that same SKU, since an early renewal places an
-    explicit RENEWAL order and never uses those preferences. `3yc-check`
+    explicit RENEWAL order and never uses those preferences; it leaves out
+    Scheduled subscriptions, which have not started and have nothing to renew
+    early. `3yc-check`
     re-checks that routing and pre-checks the plan against the customer's 3YC
     commitment floors (splitting licenses and consumables through the same SKU
     mapping). Like fulfillment, it counts every Adobe subscription the customer
@@ -163,7 +166,13 @@ frontend/                    TypeScript plug UI (esbuild)
     fulfilment compares with Adobe's current one so a plan still processing
     after the anniversary fails instead of applying to the next year) on the hidden
     `renewalPayload` order parameter, the discriminator fulfilment reads to pick
-    the execution flow. A plan that moves no quantity and adds no net-new
+    the execution flow. A Scheduled subscription (not started yet) never
+    carries an order line: its renewal quantity travels in the snapshot only.
+    Its line keeps the quantity first ordered, so the wizard defaults and the
+    no-change check read its `renewalQuantity` fulfillment parameter, which
+    fulfilment syncs from Adobe, and fall back to the line when it is empty or
+    zero (auto-renewal off).
+    A plan that moves no quantity and adds no net-new
     product cannot be a change order, so it is submitted as a configuration
     order carrying only the AutoRenew-changed subscriptions (the platform
     rejects a subscription whose AutoRenew value does not change, on either
@@ -176,8 +185,10 @@ frontend/                    TypeScript plug UI (esbuild)
     not already hold counts as a change, compared against Adobe's
     `autoRenewal.flexDiscountCodes` at submission (a renewing subscription
     that requests codes but is missing from Adobe is rejected, since there is
-    nothing to compare against), and renewing now is itself the change. A plan whose only change is such a code, or an early renewal
-    that repeats the current quantities and AutoRenew decisions, becomes a
+    nothing to compare against), and renewing now is itself the change. A plan whose only change is such a code, an early renewal
+    that repeats the current quantities and AutoRenew decisions, or an
+    AutoRenew change on a Scheduled subscription (the platform refuses a
+    standard configuration order on one before its start date) becomes a
     change order whose single line is the catalog's
     `adobe-early-renewal-no-change` placeholder item, with fulfilment executing
     the plan from the snapshot alone. The placeholder's price-list row is
