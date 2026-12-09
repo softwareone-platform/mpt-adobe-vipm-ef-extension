@@ -8,6 +8,7 @@ from mpt_adobe_vipm_ef.constants import (
     CHANGE_ORDER_TYPE,
     CONFIGURATION_ORDER_TYPE,
     DRAFT_ORDER_STATUS,
+    MPT_SCHEDULED_SUBSCRIPTION_STATUS,
     PROCESSING_ORDER_STATUS,
     RENEWAL_PAYLOAD_PARAM,
 )
@@ -29,7 +30,9 @@ def build_renewal_order_lines(
     The platform rejects a Change order whose lines carry no quantity delta,
     so only a renewing subscription whose renewal quantity actually differs
     from its current quantity carries a line here; a lapsing or
-    quantity-unchanged subscription is dropped entirely (its renew decision
+    quantity-unchanged subscription is dropped entirely, and so is a Scheduled
+    one (a product added at the anniversary, not started yet), whose renewal
+    quantity fulfilment sets from the snapshot (its renew decision
     still reaches fulfilment through the ``renewalPayload`` snapshot built by
     ``build_renewal_payload``, which records every plan subscription
     regardless of this filter). Net-new products always enter as item lines
@@ -44,7 +47,9 @@ def build_renewal_order_lines(
     lines: list[Line] = [
         {"id": plan.line_id, "quantity": plan.selection.renewal_quantity}
         for plan in plan_subscriptions
-        if plan.selection.renew and plan.selection.renewal_quantity != plan.current_quantity
+        if plan.selection.renew
+        and plan.selection.renewal_quantity != plan.current_quantity
+        and plan.subscription.status != MPT_SCHEDULED_SUBSCRIPTION_STATUS
     ]
     lines.extend(
         {"item": {"id": net_new.item_id}, "quantity": net_new.selection.quantity}
@@ -79,6 +84,31 @@ def build_configuration_order_subscriptions(
         for plan in plan_subscriptions
         if plan.selection.renew != bool(plan.subscription.auto_renew)
     ]
+
+
+def requires_change_order(configuration_subscriptions: list[Line]) -> bool:
+    """Tell whether an AutoRenew-only plan has to be placed as a Change order.
+
+    The platform accepts a standard Configuration order only on subscriptions
+    that have started: it refuses one that changes the AutoRenew of a
+    Scheduled subscription (a product added at the anniversary) before its
+    start date. Such a plan, like one with no AutoRenew change at all, is
+    placed as a Change order carrying the platform's placeholder item, and
+    fulfilment applies the renew decisions from the ``renewalPayload``
+    snapshot.
+
+    Args:
+        configuration_subscriptions: The subscriptions built by
+            ``build_configuration_order_subscriptions``.
+
+    Returns:
+        True when the Configuration order would carry no subscription or a
+        Scheduled one.
+    """
+    return not configuration_subscriptions or any(
+        subscription.get("status") == MPT_SCHEDULED_SUBSCRIPTION_STATUS
+        for subscription in configuration_subscriptions
+    )
 
 
 def _configuration_order_subscription(plan: PlanSubscription) -> Line:

@@ -5,7 +5,7 @@ from mpt_extension_sdk.api import UpstreamServiceError, ValidationError
 from mpt_extension_sdk.models import Subscription
 from requests import ConnectionError as RequestsConnectionError
 
-from mpt_adobe_vipm_ef.constants import EARLY_RENEWAL_NO_CHANGE_ITEM
+from mpt_adobe_vipm_ef.constants import EARLY_RENEWAL_NO_CHANGE_ITEM, RENEWAL_QUANTITY_PARAM
 from mpt_adobe_vipm_ef.models.renewal import RenewalOrderRequest
 from mpt_adobe_vipm_ef.services.renewal_plan import (  # noqa: WPS235
     NetNewLine,
@@ -21,6 +21,7 @@ from mpt_adobe_vipm_ef.services.renewal_plan import (  # noqa: WPS235
     require_renewal_selections,
     resolve_net_new_offer_ids,
     resolve_no_change_line,
+    standing_quantity,
 )
 
 _SUBSCRIPTION_ID = "SUB-1234-5678"
@@ -83,6 +84,29 @@ def _plan(request, *, auto_renew=True, current_quantity=_CURRENT_QUANTITY, renew
         )
         for selection in request.subscriptions
     ]
+
+
+@pytest.mark.parametrize(
+    ("status", "fulfillment", "expected"),
+    [
+        ("Active", [{"externalId": RENEWAL_QUANTITY_PARAM, "value": "7"}], _CURRENT_QUANTITY),
+        ("Scheduled", [{"externalId": RENEWAL_QUANTITY_PARAM, "value": "7"}], 7),
+        ("Scheduled", [{"externalId": RENEWAL_QUANTITY_PARAM, "value": ""}], _CURRENT_QUANTITY),
+        ("Scheduled", [{"externalId": RENEWAL_QUANTITY_PARAM, "value": "0"}], _CURRENT_QUANTITY),
+        ("Scheduled", [], _CURRENT_QUANTITY),
+    ],
+)
+def test_standing_quantity(status, fulfillment, expected):
+    subscription = Subscription.model_validate({
+        "id": _SUBSCRIPTION_ID,
+        "name": "Scheduled subscription",
+        "status": status,
+        "parameters": {"fulfillment": fulfillment},
+    })
+
+    result = standing_quantity(subscription, _CURRENT_QUANTITY)
+
+    assert result == expected
 
 
 def test_require_renewal_selections_rejects_an_empty_plan():

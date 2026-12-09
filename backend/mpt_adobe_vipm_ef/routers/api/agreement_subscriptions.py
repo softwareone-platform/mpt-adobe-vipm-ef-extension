@@ -20,7 +20,10 @@ agreement_subscriptions_router = APIRouter(prefix="/agreements")
 @validate_agreement_access
 @log_inputs
 async def get_agreement_subscriptions(agreement_id: str, ctx: APIContext) -> APIResponse:
-    """List the agreement's live subscriptions with their lines.
+    """List the agreement's renewable subscriptions with their lines.
+
+    Renewable ones are Active, Updating, and Scheduled (added at the anniversary,
+    not started yet).
 
     The subscriptions have to be queried separately from the agreement because
     the agreement payload's own lines do not carry the item vendor SKU.

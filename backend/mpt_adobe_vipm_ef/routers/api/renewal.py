@@ -69,6 +69,7 @@ from mpt_adobe_vipm_ef.services.renewal_order import (
     create_renewal_change_order,
     create_renewal_configuration_order,
     create_renewal_no_change_order,
+    requires_change_order,
 )
 from mpt_adobe_vipm_ef.services.renewal_path import (
     has_active_subscriptions,
@@ -93,6 +94,7 @@ from mpt_adobe_vipm_ef.services.renewal_plan import (  # noqa: WPS235
     resolve_net_new_lines,
     resolve_net_new_offer_ids,
     resolve_no_change_line,
+    standing_quantity,
 )
 from mpt_adobe_vipm_ef.services.renewal_state import (
     build_now_path_eligibility,
@@ -407,7 +409,10 @@ async def create_renewal_order(  # noqa: WPS210, WPS217
     as its single line, with fulfillment executing the plan from the snapshot
     alone. The placeholder's price-list row is private, so the client creates
     that order as a draft, the vendor adds the line on validate and the client
-    then processes it.
+    then processes it. The platform also refuses a standard Configuration
+    order that changes the AutoRenew of a Scheduled subscription (a product
+    added at the anniversary, not started yet), so such a plan becomes the
+    same placeholder Change order.
 
     Because the early path can be ordered more than once, its snapshot
     quantities are deltas against Adobe's live ``renewedQuantity`` — what this
@@ -454,19 +459,19 @@ async def create_renewal_order(  # noqa: WPS210, WPS217
         renewal_payload = _configuration_renewal_payload(
             agreement, plan_subscriptions, body, coterm_date
         )
-        if configuration_subscriptions:
-            order = await _create_configuration_order(
-                ctx, agreement_id, configuration_subscriptions, body, renewal_payload
-            )
-        else:
-            # An unchanged early renewal, or an at-anniversary plan whose only
-            # change is a discount code: neither order type stands on its own,
-            # so the Change order rides on the catalog's placeholder item, added
-            # by the vendor on validate, and fulfilment executes the plan from
-            # the renewalPayload snapshot.
+        if requires_change_order(configuration_subscriptions):
+            # An unchanged early renewal, an at-anniversary plan whose only
+            # change is a discount code, or an AutoRenew change on a Scheduled
+            # subscription: the Change order rides on the catalog's placeholder
+            # item, added by the vendor on validate, and fulfilment executes the
+            # plan from the renewalPayload snapshot.
             no_change_line = await resolve_no_change_line(ctx, agreement)
             order = await _create_no_change_order(
                 ctx, agreement_id, no_change_line, renewal_payload, body
+            )
+        else:
+            order = await _create_configuration_order(
+                ctx, agreement_id, configuration_subscriptions, body, renewal_payload
             )
     return APIResponse.created(payload=order)
 
@@ -602,7 +607,7 @@ def _build_plan_subscription(
     return PlanSubscription(
         selection=selection,
         line_id=line.id,
-        current_quantity=line.quantity,
+        current_quantity=standing_quantity(subscription, line.quantity),
         adobe_subscription_id=adobe_subscription_id,
         offer_id=selection.offer_id,
         subscription=subscription,
