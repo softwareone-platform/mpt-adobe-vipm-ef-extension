@@ -405,7 +405,7 @@ async def create_renewal_order(  # noqa: WPS210, WPS217
     and renewing now is always one. A plan whose only change is a code, or an
     early renewal that repeats the current quantities and AutoRenew decisions,
     produces neither order type on its own, so it becomes a Change order
-    carrying the platform's ``adobe-early-renewal-no-change`` placeholder item
+    carrying the platform's ``adobe-renewal-no-line-change`` placeholder item
     as its single line, with fulfillment executing the plan from the snapshot
     alone. The placeholder's price-list row is private, so the client creates
     that order as a draft, the vendor adds the line on validate and the client

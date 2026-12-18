@@ -8,8 +8,8 @@ from mpt_extension_sdk.api.context import APIContext
 from mpt_extension_sdk.models import Agreement, Subscription
 
 from mpt_adobe_vipm_ef.constants import (
-    EARLY_RENEWAL_NO_CHANGE_ITEM,
     MPT_SCHEDULED_SUBSCRIPTION_STATUS,
+    RENEWAL_NO_LINE_CHANGE_ITEM,
     RENEWAL_QUANTITY_PARAM,
 )
 from mpt_adobe_vipm_ef.models.renewal import (
@@ -283,18 +283,18 @@ async def resolve_no_change_line(ctx: APIContext, agreement: Agreement) -> Line:
     where renewing before the anniversary is itself the change, and an
     at-anniversary plan whose only change is a discount code. Both are
     submitted as a Change order whose single line is the
-    ``adobe-early-renewal-no-change`` catalog item; the line only exists to
+    ``adobe-renewal-no-line-change`` catalog item; the line only exists to
     satisfy the platform, and fulfilment executes the plan from the
     ``renewalPayload`` snapshot the order carries.
     """
     product_items = await resolve_items_by_sku(
-        ctx, agreement.product.id, [EARLY_RENEWAL_NO_CHANGE_ITEM]
+        ctx, agreement.product.id, [RENEWAL_NO_LINE_CHANGE_ITEM]
     )
-    product_item = product_items.get(EARLY_RENEWAL_NO_CHANGE_ITEM)
+    product_item = product_items.get(RENEWAL_NO_LINE_CHANGE_ITEM)
     if product_item is None or not product_item.get("id"):
         logger.warning(
             "Renewal placeholder item %s not found on product %s",
-            EARLY_RENEWAL_NO_CHANGE_ITEM,
+            RENEWAL_NO_LINE_CHANGE_ITEM,
             agreement.product.id,
         )
         raise UpstreamServiceError(
