@@ -1885,7 +1885,7 @@ async def test_preview_renewal_plan_carries_the_early_renewal_additions(
     net_new_sku_mapping.list_full_skus.assert_called_once_with([_NET_NEW_SKU], "COM")
 
 
-async def test_preview_renewal_plan_carries_the_quoted_selling_price_onto_the_additions(  # noqa: WPS211
+async def test_preview_renewal_plan_carries_the_quoted_selling_price_onto_the_additions(
     mocker,
     fake_ctx,
     renewal_agreement,
