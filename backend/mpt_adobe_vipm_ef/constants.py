@@ -22,7 +22,8 @@ CUSTOMER_ID_PARAM = "customerId"
 SWITCH_PAYLOAD_PARAM = "switchPayload"
 RENEWAL_PAYLOAD_PARAM = "renewalPayload"
 RENEWAL_QUANTITY_PARAM = "renewalQuantity"
-EARLY_RENEWAL_NO_CHANGE_ITEM = "adobe-early-renewal-no-change"
+# Migration 20261218120000_renewal_no_line_change_item sets the catalog item to the same value.
+RENEWAL_NO_LINE_CHANGE_ITEM = "adobe-renewal-no-line-change"
 MIN_LENGTH = 1
 MAX_LENGTH = 255
 NOTES_MAX_LENGTH = 4000
