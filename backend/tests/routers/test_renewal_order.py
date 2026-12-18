@@ -15,7 +15,7 @@ from mpt_extension_sdk.models import Agreement, Subscription
 from adobe.errors import AdobeAPIError, AdobeError, AdobeHttpError
 from mpt_adobe_vipm_ef.constants import (
     CUSTOMER_ID_PARAM,
-    EARLY_RENEWAL_NO_CHANGE_ITEM,
+    RENEWAL_NO_LINE_CHANGE_ITEM,
     RENEWAL_QUANTITY_PARAM,
 )
 from mpt_adobe_vipm_ef.models.product import ProductSegment
@@ -538,15 +538,15 @@ async def test_create_renewal_order_submits_an_unchanged_early_renewal_as_a_chan
     order type stands on its own (the platform rejects a Change order without
     a quantity delta and a Configuration order without an AutoRenew flip). The
     plan is submitted as a Change order whose single line is the platform's
-    ``adobe-early-renewal-no-change`` placeholder item, added by the vendor
+    ``adobe-renewal-no-line-change`` placeholder item, added by the vendor
     on validate, and fulfilment executes it from the ``renewalPayload``
     snapshot.
     """
     resolve_net_new_item.return_value = {
-        EARLY_RENEWAL_NO_CHANGE_ITEM: {
+        RENEWAL_NO_LINE_CHANGE_ITEM: {
             "id": _NO_CHANGE_ITEM_ID,
-            "name": "Early renewal (no changes)",
-            "externalId": EARLY_RENEWAL_NO_CHANGE_ITEM,
+            "name": "Renewal (No Line Changes)",
+            "externalId": RENEWAL_NO_LINE_CHANGE_ITEM,
         },
     }
     body = _body(renew=True, quantity=_CURRENT_QUANTITY, path="now")
@@ -577,10 +577,10 @@ async def test_create_renewal_order_submits_a_code_only_anniversary_plan_as_a_ch
 ):
     """A discount code is the plan's only change, so it rides on the placeholder item."""
     resolve_net_new_item.return_value = {
-        EARLY_RENEWAL_NO_CHANGE_ITEM: {
+        RENEWAL_NO_LINE_CHANGE_ITEM: {
             "id": _NO_CHANGE_ITEM_ID,
-            "name": "Early renewal (no changes)",
-            "externalId": EARLY_RENEWAL_NO_CHANGE_ITEM,
+            "name": "Renewal (No Line Changes)",
+            "externalId": RENEWAL_NO_LINE_CHANGE_ITEM,
         },
     }
     adobe_call.returns = _customer_holding_the_subscription(codes=["CODE-0"])
@@ -608,10 +608,10 @@ async def test_create_renewal_order_submits_an_autorenew_change_on_a_scheduled_s
     create_configuration_order_mock,
 ):
     resolve_net_new_item.return_value = {
-        EARLY_RENEWAL_NO_CHANGE_ITEM: {
+        RENEWAL_NO_LINE_CHANGE_ITEM: {
             "id": _NO_CHANGE_ITEM_ID,
-            "name": "Early renewal (no changes)",
-            "externalId": EARLY_RENEWAL_NO_CHANGE_ITEM,
+            "name": "Renewal (No Line Changes)",
+            "externalId": RENEWAL_NO_LINE_CHANGE_ITEM,
         },
     }
     fake_subscriptions.subscription = Subscription.from_payload({
@@ -639,10 +639,10 @@ async def test_create_renewal_order_snapshots_a_quantity_change_on_a_scheduled_s
     create_no_change_order_mock,
 ):
     resolve_net_new_item.return_value = {
-        EARLY_RENEWAL_NO_CHANGE_ITEM: {
+        RENEWAL_NO_LINE_CHANGE_ITEM: {
             "id": _NO_CHANGE_ITEM_ID,
-            "name": "Early renewal (no changes)",
-            "externalId": EARLY_RENEWAL_NO_CHANGE_ITEM,
+            "name": "Renewal (No Line Changes)",
+            "externalId": RENEWAL_NO_LINE_CHANGE_ITEM,
         },
     }
     fake_subscriptions.subscription = Subscription.from_payload({
@@ -666,10 +666,10 @@ async def test_create_renewal_order_compares_a_scheduled_subscription_to_its_ren
     create_no_change_order_mock,
 ):
     resolve_net_new_item.return_value = {
-        EARLY_RENEWAL_NO_CHANGE_ITEM: {
+        RENEWAL_NO_LINE_CHANGE_ITEM: {
             "id": _NO_CHANGE_ITEM_ID,
-            "name": "Early renewal (no changes)",
-            "externalId": EARLY_RENEWAL_NO_CHANGE_ITEM,
+            "name": "Renewal (No Line Changes)",
+            "externalId": RENEWAL_NO_LINE_CHANGE_ITEM,
         },
     }
     fake_subscriptions.subscription = Subscription.from_payload({
@@ -827,10 +827,10 @@ async def test_create_renewal_order_keeps_an_already_covered_subscription_in_the
     itself is the placeholder-item Change order.
     """
     resolve_net_new_item.return_value = {
-        EARLY_RENEWAL_NO_CHANGE_ITEM: {
+        RENEWAL_NO_LINE_CHANGE_ITEM: {
             "id": _NO_CHANGE_ITEM_ID,
-            "name": "Early renewal (no changes)",
-            "externalId": EARLY_RENEWAL_NO_CHANGE_ITEM,
+            "name": "Renewal (No Line Changes)",
+            "externalId": RENEWAL_NO_LINE_CHANGE_ITEM,
         },
     }
     adobe_call.returns = _renewed_subscriptions_payload(_CURRENT_QUANTITY)
@@ -1253,10 +1253,10 @@ async def test_create_renewal_order_surfaces_the_platform_rejection_detail(
 
 def _no_change_body(resolve_net_new_item):
     resolve_net_new_item.return_value = {
-        EARLY_RENEWAL_NO_CHANGE_ITEM: {
+        RENEWAL_NO_LINE_CHANGE_ITEM: {
             "id": _NO_CHANGE_ITEM_ID,
-            "name": "Early renewal (no changes)",
-            "externalId": EARLY_RENEWAL_NO_CHANGE_ITEM,
+            "name": "Renewal (No Line Changes)",
+            "externalId": RENEWAL_NO_LINE_CHANGE_ITEM,
         },
     }
     return _body(renew=True, quantity=_CURRENT_QUANTITY, path="now")
@@ -1885,7 +1885,7 @@ async def test_preview_renewal_plan_carries_the_early_renewal_additions(
     net_new_sku_mapping.list_full_skus.assert_called_once_with([_NET_NEW_SKU], "COM")
 
 
-async def test_preview_renewal_plan_carries_the_quoted_selling_price_onto_the_additions(  # noqa: WPS211
+async def test_preview_renewal_plan_carries_the_quoted_selling_price_onto_the_additions(
     mocker,
     fake_ctx,
     renewal_agreement,
