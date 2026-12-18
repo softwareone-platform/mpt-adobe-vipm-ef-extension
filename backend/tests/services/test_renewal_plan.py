@@ -31,11 +31,12 @@ _NET_NEW_SKU = "65304481CA"
 _NET_NEW_OFFER_ID = "65304481CA01A12"
 _ADOBE_SUBSCRIPTION_ID = "adobe-sub-1"
 _CURRENT_QUANTITY = 10
+_CHANGED_QUANTITY = 37
 _COTERM_DATE = "2026-10-20"
 _MARKET_SEGMENT = "COM"
 
 
-def _request(subscriptions=None, net_new_items=None, **extra):  # noqa: WPS432
+def _request(subscriptions=None, net_new_items=None, **extra):
     return RenewalOrderRequest.model_validate({
         "subscriptions": [] if subscriptions is None else subscriptions,
         "netNewItems": [] if net_new_items is None else net_new_items,
@@ -43,7 +44,7 @@ def _request(subscriptions=None, net_new_items=None, **extra):  # noqa: WPS432
     })
 
 
-def _selection(  # noqa: WPS432
+def _selection(
     *, renew=True, quantity=7, subscription_id=_SUBSCRIPTION_ID, codes=None, clear=False
 ):
     return {
@@ -520,7 +521,7 @@ def test_has_renewed_removal_ignores_lapses_and_renewing_lines():
 
 
 def test_require_renewal_changes_accepts_a_quantity_change():
-    request = _request(subscriptions=[_selection(quantity=37)])  # noqa: WPS432
+    request = _request(subscriptions=[_selection(quantity=_CHANGED_QUANTITY)])
 
     require_renewal_changes(request, _plan(request), [])  # act
 
