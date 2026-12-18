@@ -190,7 +190,7 @@ frontend/                    TypeScript plug UI (esbuild)
     AutoRenew change on a Scheduled subscription (the platform refuses a
     standard configuration order on one before its start date) becomes a
     change order whose single line is the catalog's
-    `adobe-early-renewal-no-change` placeholder item, with fulfilment executing
+    `adobe-renewal-no-line-change` placeholder item, with fulfilment executing
     the plan from the snapshot alone. The placeholder's price-list row is
     private, so clients cannot order it: the client creates that order as a
     `Draft` with no lines, and the extension, acting with the vendor's

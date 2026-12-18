@@ -5,7 +5,7 @@ from mpt_extension_sdk.api import UpstreamServiceError, ValidationError
 from mpt_extension_sdk.models import Subscription
 from requests import ConnectionError as RequestsConnectionError
 
-from mpt_adobe_vipm_ef.constants import EARLY_RENEWAL_NO_CHANGE_ITEM, RENEWAL_QUANTITY_PARAM
+from mpt_adobe_vipm_ef.constants import RENEWAL_NO_LINE_CHANGE_ITEM, RENEWAL_QUANTITY_PARAM
 from mpt_adobe_vipm_ef.models.renewal import RenewalOrderRequest
 from mpt_adobe_vipm_ef.services.renewal_plan import (  # noqa: WPS235
     NetNewLine,
@@ -743,10 +743,10 @@ def no_change_item(mocker):
     return mocker.patch(
         "mpt_adobe_vipm_ef.services.renewal_plan.resolve_items_by_sku",
         return_value={
-            EARLY_RENEWAL_NO_CHANGE_ITEM: {
+            RENEWAL_NO_LINE_CHANGE_ITEM: {
                 "id": _NO_CHANGE_ITEM_ID,
-                "name": "Early renewal (no changes)",
-                "externalId": EARLY_RENEWAL_NO_CHANGE_ITEM,
+                "name": "Renewal (No Line Changes)",
+                "externalId": RENEWAL_NO_LINE_CHANGE_ITEM,
             },
         },
     )
@@ -756,7 +756,15 @@ async def test_resolve_no_change_line_builds_the_placeholder_line(ctx, agreement
     result = await resolve_no_change_line(ctx, agreement)
 
     assert result == {"item": {"id": _NO_CHANGE_ITEM_ID}, "quantity": 1}
-    no_change_item.assert_awaited_once_with(ctx, _PRODUCT_ID, [EARLY_RENEWAL_NO_CHANGE_ITEM])
+    no_change_item.assert_awaited_once_with(ctx, _PRODUCT_ID, [RENEWAL_NO_LINE_CHANGE_ITEM])
+
+
+async def test_resolve_no_change_line_looks_up_the_renewal_no_line_change_item(
+    ctx, agreement, no_change_item
+):
+    await resolve_no_change_line(ctx, agreement)  # act
+
+    no_change_item.assert_awaited_once_with(ctx, _PRODUCT_ID, ["adobe-renewal-no-line-change"])
 
 
 async def test_resolve_no_change_line_fails_when_the_item_is_missing(

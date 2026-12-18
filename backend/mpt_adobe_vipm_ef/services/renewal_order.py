@@ -164,7 +164,7 @@ async def create_renewal_no_change_order(  # noqa: WPS211
 ) -> dict[str, Any]:
     """Place a renewal plan with no order change through the platform's native flow.
 
-    The ``adobe-early-renewal-no-change`` placeholder item stays private to the
+    The ``adobe-renewal-no-line-change`` placeholder item stays private to the
     client's price list, so the client cannot order it. The caller creates the
     Change order as a ``Draft`` with no lines, carrying the ``renewalPayload``
     snapshot; the vendor then adds the placeholder line on ``validate``, and the

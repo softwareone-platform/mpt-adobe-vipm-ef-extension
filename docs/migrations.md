@@ -35,6 +35,18 @@ Add repository-specific migration details only when they exist, for example:
   another context must key its idempotency check on `(context, externalId)`,
   not on the `externalId` alone, or it skips every product that already has the
   other definition.
+- The renewal wizard finds the no-line-change marker item by its vendor
+  external id, `RENEWAL_NO_LINE_CHANGE_ITEM` in
+  [`constants.py`](../backend/mpt_adobe_vipm_ef/constants.py), so the catalog
+  item and the constant change together:
+  `20261218120000_renewal_no_line_change_item.py` sets the item's name,
+  description and vendor external id on every product in `MPT_PRODUCTS_IDS`.
+  It finds the item by the old or the new external id, so a rerun changes
+  nothing. It fails at once when `MPT_PRODUCTS_IDS` is empty. A product with no
+  marker item or more than one does not stop the run: the migration renames the
+  item on the other products, then fails with a list of every product it could
+  not rename and why, so `mpt_tool` runs it again next time. Each failure is
+  also logged as an error when it is found.
 - Migration file names are linted like any other module, so keep the whole stem
   (timestamp included) at 45 characters or fewer.
 
